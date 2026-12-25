@@ -2,7 +2,10 @@
 
 Take-home project for FileSure.
 **Deadline:** Sunday, 27 December 2026, 11:59 pm India time.
-**Status on 25 December:** the page is built and tested. Review, publishing, the video and sending are left.
+**Status on 25 December, evening:** the page is reviewed, redesigned and live on GitHub Pages. The AI chats, the video and sending are left. The live address is flagged by Google Safe Browsing (see section 8) and needs to move host.
+
+**Live page:** https://sanjaygowda23.github.io/filesure-company-story/
+**Repository:** https://github.com/sanjaygowda23/filesure-company-story
 
 ## 1. Goal
 
@@ -58,16 +61,16 @@ Tarangini Packaging Private Limited, set up on 11 July 2016.
 
 ## 4. Page design
 
-Sections, in order:
+A sticky bar links the sections: Overview, Financials, Timeline, Data quality (with the problem count) and Try a file.
 
-1. **Headline and summary:** the whole story in a few sentences, with key facts beside it.
-2. **Revenue and profit chart:** pick a year for details, or switch between "Corrected" and "As filed".
-3. **Year by year:** a title, a sentence and the events for each year.
-4. **Problems:** what the filings say, and what we did.
-5. **Original filings:** every entry, unchanged.
-6. **Try another file:** open a file, or see the empty, wrong, broken and very long examples.
+1. **Overview:** a navy band. The company name, the story in one sentence, key facts, then four figures: revenue and profit (each with the change on the year before and the filing it comes from), growth with a small revenue chart, and the problem count. Below them, "What to check first": the three most serious problems.
+2. **Financials:** the revenue and profit chart. Pick a year for details, or switch between "Corrected" and "As filed". A coloured marker sits under each year whose filings have a problem.
+3. **Timeline:** each year's revenue and profit beside its title, sentence and events.
+4. **Data quality:** "What remains uncertain" first, then every problem with what the filings say and what we did. The legend works as a filter by status.
+5. **Original filings:** every entry, unchanged, with unused rows crossed out.
+6. **Try another file:** drop or pick a file, or see the empty, wrong, broken and very long examples.
 
-**Look:** white background, navy text, purple bars and the Geist font, to sit well beside filesure.in. Orange marks losses and doubts.
+**Look:** Geist, navy `#192839` and FileSure purple `#A860B9`, taken from filesure.in. Orange-red marks losses and doubts, green marks what we fixed, hatching marks our reading.
 
 **Main design decision:** the "Corrected / As filed" switch. It shows why the cleaning matters: as filed, 2023-24 revenue looks like it collapses to ₹8.91 lakh.
 
@@ -86,7 +89,9 @@ filings.json → clean.js → story.js → app.js → page
 | `app.js` | Loads the file and draws the page |
 | `samples.js` | Test files |
 | `styles.css` | Styling |
-| `tests/clean.test.js` | Checks the cleaning rules |
+| `tests/clean.test.js` | Checks the cleaning rules and the story text (12 tests) |
+
+`index.html` loads the stylesheet and scripts with `?v=5`. Bump the number on every release: GitHub Pages lets browsers keep each file for 10 minutes, and without it a browser can mix an old stylesheet with a new page.
 
 ## 6. Tasks
 
@@ -95,22 +100,28 @@ filings.json → clean.js → story.js → app.js → page
 - [x] Read the brief and the data
 - [x] Write the cleaning rules
 - [x] Build the page
-- [x] Pass 11 automated tests
+- [x] Pass the automated tests (11, now 12)
 - [x] Check in Chrome at 1280, 390 and 320 pixels wide
 - [x] Check empty, wrong, broken and very long files
 
 ### Friday, 25 December: review
 
-- [ ] Check every number against `filings.json` by hand
-- [ ] Try to break the page, and note anything wrong
-- [ ] Decide on the open questions in section 7
-- [ ] Ask for changes to the design and wording
+- [x] Check every number against `filings.json` (checked by script in the review; spot-check a few by hand before recording)
+- [x] Try to break the page, and note anything wrong (see "AI mistakes caught" below)
+- [x] Decide on the open questions in section 7
+- [x] Ask for changes to the design and wording: redesigned twice, then refined
+- [x] Fix the headline, the repeated title and the wording of the 2023-24 problem
+- [x] Redesign: section bar, key figures, timeline, problem filter, drop zone
+- [x] Navy hero, "What to check first", problem markers on the chart
+- [x] Figures show the change on the year before and their source; "What remains uncertain"
 
 ### Saturday, 26 December: publish and learn
 
-- [ ] Push the code to a public GitHub repository
-- [ ] Turn on GitHub Pages
-- [ ] Open the live link in a private window and on a real phone
+- [x] Push the code to a public GitHub repository
+- [x] Turn on GitHub Pages
+- [x] Open the live link in a fresh browser with no sign-in
+- [ ] Open the live link on a real phone
+- [ ] Move the live page off `sanjaygowda23.github.io` (Netlify, Vercel or Cloudflare Pages), because of the Safe Browsing flag
 - [ ] Learn to explain `fixWrongUnit`, `checkLoans` and `buildYears`
 - [ ] Practise two or three small live changes
 
@@ -124,11 +135,19 @@ filings.json → clean.js → story.js → app.js → page
 - [ ] Check that every link opens without signing in
 - [ ] Send everything by the afternoon
 
-## 7. Open questions
+### AI mistakes caught (for the video)
 
-1. Should the headline start from 2016-17, when the company ran for under nine months of that year?
-2. Is "Growing, with record profit" too repetitive for two years in a row?
-3. Is it right to show our reading of 2023-24 by default, or should "As filed" come first?
+- My first fix for the repeated title would have renamed 2022-23 too, because 2021-22 also set a record. Caught by reading what the rule gives for the real data.
+- The new headline split "2016-17" across two lines on a phone. Tests passed; only a screenshot showed it.
+- The original page never hid rows behind "Show all": CSS that set `display` beat the `hidden` attribute, so the 41-year example showed every year. An automated check also passed wrongly, because it read the hidden flag instead of what was on screen.
+- In the redesign, the new top bar reused the class name `.bar`, which the chart's bars already used, and the chart broke. Later the chart markers reused `.none`. Both caught in screenshots.
+- After a release, a browser showed the new page with the old stylesheet, because GitHub Pages caches each file for 10 minutes. Fixed with `?v=` on every file.
+
+## 7. Decisions on the open questions
+
+1. **Headline from 2016-17:** kept, but it names the years ("from ₹18.4 lakh in 2016-17 to ₹11.25 crore in 2024-25") instead of claiming "in 8 years". The 2016-17 entry says it was not a full year.
+2. **Repeated title:** 2023-24 is now "Another record year, on our reading".
+3. **Corrected first:** yes. Readers want the true story; the hatching, the line above the chart and the "As filed" switch show the change openly.
 
 ## 8. Risks
 
@@ -138,12 +157,14 @@ filings.json → clean.js → story.js → app.js → page
 | The video or live link needs a sign-in | Test both in a private window |
 | The live page breaks after a late change | Run `node --test`, then recheck the live link |
 | The code is hard to explain on a call | Practise explaining it out loud before recording |
-| No real example of an AI mistake for the video | Review the page closely on Friday, and report what you find in the chat |
+| No real example of an AI mistake for the video | Done: see "AI mistakes caught" in section 6 |
+| Google Safe Browsing flags `sanjaygowda23.github.io` as dangerous, so reviewers see a warning page | Move the live page to another free host before sending. Later, turn off Pages for `netflix-homepage`, the likely cause, and ask for a review in Search Console |
+| A browser mixes old and new files after a release | Bump `?v=` in `index.html` on every release |
 
 ## 9. What to send
 
-- [ ] Live page
-- [ ] Public GitHub repository
+- [ ] Live page (live on GitHub Pages, but on a flagged address: move it first)
+- [x] Public GitHub repository
 - [ ] Full, unedited AI chats: share links and `.md` files
 - [ ] Video with screen, face and voice, 10 minutes or less
 
