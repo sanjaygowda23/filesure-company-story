@@ -65,7 +65,7 @@ data/filings.json → clean.js → story.js → app.js → the page
 | `tests/clean.test.js` | 12 checks on the cleaning rules and the story text. |
 | `fonts/` | Geist, under the SIL Open Font License (`fonts/LICENSE.txt`). |
 
-`index.html` loads the stylesheet and scripts with `?v=5`. Raise the number with every release: Some hosts, GitHub Pages among them, let browsers keep each file for minutes, and without it a browser can mix an old stylesheet with a new page.
+`index.html` loads the stylesheet and scripts with `?v=6`. Raise the number with every release: Some hosts, GitHub Pages among them, let browsers keep each file for minutes, and without it a browser can mix an old stylesheet with a new page.
 
 ## Run it
 

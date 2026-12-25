@@ -91,7 +91,7 @@ filings.json → clean.js → story.js → app.js → page
 | `styles.css` | Styling |
 | `tests/clean.test.js` | Checks the cleaning rules and the story text (12 tests) |
 
-`index.html` loads the stylesheet and scripts with `?v=5`. Bump the number on every release: GitHub Pages lets browsers keep each file for 10 minutes, and without it a browser can mix an old stylesheet with a new page.
+`index.html` loads the stylesheet and scripts with `?v=6`. Bump the number on every release: GitHub Pages lets browsers keep each file for 10 minutes, and without it a browser can mix an old stylesheet with a new page.
 
 ## 6. Tasks
 

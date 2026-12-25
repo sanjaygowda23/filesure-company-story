@@ -433,16 +433,32 @@
   const tag = (status) => el('span', { class: `status ${slug(status)}` }, status);
 
   function problems(data) {
+    // Each problem is one short row: status and title. Tap it for what the filings say and what we did.
     const items = data.findings.map((f, i) => el('li', { id: `problem-${i + 1}`, class: slug(f.status), 'data-status': f.status },
-      el('div', { class: 'p-head' }, tag(f.status), el('h3', {}, f.title)),
-      el('div', { class: 'pair' },
-        el('div', {}, el('h4', {}, 'What the filings say'), el('p', {}, f.found)),
-        el('div', {}, el('h4', {}, 'What we did'), el('p', {}, f.did))),
-      f.ids.length ? el('p', { class: 'ids' }, el('span', {}, 'Filings'), [...new Set(f.ids)].slice(0, 8).map((id) =>
-        el('a', { href: '#filings', onclick: (e) => { e.preventDefault(); openFiling(id); } }, id))) : null));
+      el('details', { ontoggle: syncExpand },
+        el('summary', {}, el('h3', {}, tag(f.status), el('span', { class: 'p-title' }, f.title))),
+        el('div', { class: 'p-body' },
+          el('div', { class: 'pair' },
+            el('div', {}, el('h4', {}, 'What the filings say'), el('p', {}, f.found)),
+            el('div', {}, el('h4', {}, 'What we did'), el('p', {}, f.did))),
+          f.ids.length ? el('p', { class: 'ids' }, el('span', {}, 'Filings'), [...new Set(f.ids)].slice(0, 8).map((id) =>
+            el('a', { href: '#filings', onclick: (e) => { e.preventDefault(); openFiling(id); } }, id))) : null))));
     const used = Object.keys(STATUS).filter((s) => data.findings.some((f) => f.status === s));
     const list = el('ol', { class: 'problems' });
-    const [, more] = limited(list, items, 12, 'problems');
+    const [, more] = limited(list, items, 30, 'problems');
+
+    // "Expand all" opens every visible row; it turns into "Collapse all" once they are open.
+    const rows = () => items.filter((li) => !li.hidden).map((li) => li.querySelector('details'));
+    const expand = el('button', { type: 'button', class: 'expand', 'aria-expanded': 'false', onclick: () => {
+      const open = !rows().every((d) => d.open);
+      rows().forEach((d) => { d.open = open; });
+      syncExpand();
+    } }, 'Expand all');
+    function syncExpand() {
+      const all = rows().length > 0 && rows().every((d) => d.open);
+      expand.textContent = all ? 'Collapse all' : 'Expand all';
+      expand.setAttribute('aria-expanded', String(all));
+    }
 
     // The legend doubles as a filter: "show me only what is still open".
     let current = 'all';
@@ -456,6 +472,7 @@
         if (more) more.remove();
         items.forEach((li) => { li.hidden = current !== 'all' && li.dataset.status !== current; });
         shown.textContent = current === 'all' ? '' : `Showing ${C.plural(items.filter((li) => !li.hidden).length, 'problem')} marked “${current}”.`;
+        syncExpand();
       },
     }, el('span', { class: 'f-top' }, el('span', { class: 'f-label' }, label), el('span', { class: 'f-count' }, String(count))), el('span', { class: 'f-text' }, text)));
     const shown = el('p', { class: 'visually-hidden', 'aria-live': 'polite' });
@@ -468,7 +485,9 @@
             el('p', { class: 'lead' }, items.length ? 'What the filings say, and what we did about it. We never correct anything silently.' : 'Every filing could be read as it was written.')),
           items.length ? el('div', { class: 'filter', role: 'group', 'aria-label': 'Show problems by status' }, buttons) : null,
           shown),
-        items.length ? el('div', { class: 'problems-main' }, uncertain(data), list, more) : null));
+        items.length ? el('div', { class: 'problems-main' }, uncertain(data),
+          el('div', { class: 'list-head' }, el('p', {}, 'Tap a problem to see what the filings say and what we did.'), expand),
+          list, more) : null));
   }
 
   // Everything we could not settle, in one place, before the full list.
@@ -480,6 +499,22 @@
       el('p', {}, `The filings alone can’t settle ${open.length === 1 ? 'this' : `these ${open.length}`}. Check the originals before relying on ${open.length === 1 ? 'it' : 'them'}.`),
       el('ul', {}, open.map(({ f, i }) => el('li', {}, tag(f.status), el('a', { href: `#problem-${i + 1}` }, f.title)))));
   }
+
+  function openProblem(id) {
+    const li = document.getElementById(id);
+    if (!li || !li.querySelector('details')) return;
+    if (li.hidden) document.querySelector('.filter-btn.all')?.click(); // a filter was hiding it
+    li.hidden = false;
+    li.querySelector('details').open = true;
+  }
+  // Every link to a problem ("What to check first", the year panel, "What remains uncertain") opens it.
+  document.addEventListener('click', (e) => {
+    const a = e.target.closest('a[href^="#problem-"]');
+    if (a) openProblem(a.getAttribute('href').slice(1));
+  });
+  window.addEventListener('hashchange', () => { if (location.hash.startsWith('#problem-')) openProblem(location.hash.slice(1)); });
+  // Printing shows every problem open.
+  window.addEventListener('beforeprint', () => document.querySelectorAll('.problems details').forEach((d) => { d.open = true; }));
 
   // ---------- every filing ----------
 
