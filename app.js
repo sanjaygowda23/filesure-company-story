@@ -107,8 +107,12 @@
     const [first, last] = [known[0], known[known.length - 1]];
     const out = [];
     if (last) {
-      out.push({ label: `Revenue in ${last.label}`, value: C.money(last.revenue), note: last.assumed ? 'Our reading of the unit' : null });
-      out.push({ label: `${last.profit < 0 ? 'Loss' : 'Profit'} in ${last.label}`, value: C.money(Math.abs(last.profit)), note: S.kept(last), tone: last.profit < 0 ? 'loss' : null });
+      const prev = known[known.length - 2];
+      // Source line: the filing the number comes from, and any year in the comparison that is our reading.
+      const reading = [last, prev].filter((y) => y && y.assumed).map((y) => y.label);
+      const source = `From filing ${last.source.id}${reading.length ? ` · ${C.listWords(reading)} is our reading of the unit` : ''}`;
+      out.push({ label: `Revenue in ${last.label}`, value: C.money(last.revenue), change: prev ? versus(last.revenue, prev.revenue, prev) : null, source });
+      out.push({ label: `${last.profit < 0 ? 'Loss' : 'Profit'} in ${last.label}`, value: C.money(Math.abs(last.profit)), change: prev ? versus(last.profit, prev.profit, prev, true) : null, note: S.kept(last), source, tone: last.profit < 0 ? 'loss' : null });
     }
     if (first && last && first !== last && first.revenue > 0) {
       const times = last.revenue / first.revenue;
@@ -130,6 +134,20 @@
     return out;
   }
 
+  // "+26% on 2023-24". Profit that crosses zero gets words, because a percentage would mislead.
+  function versus(now, before, prev, isProfit) {
+    const on = `on ${prev.label}`;
+    if (isProfit && (before <= 0 || now <= 0)) {
+      if (before < 0 && now >= 0) return { text: `Back in profit, after a loss of ${C.money(-before)} in ${prev.label}`, dir: 'up' };
+      if (before >= 0 && now < 0) return { text: `Down from a profit of ${C.money(before)} in ${prev.label}`, dir: 'down' };
+      return { text: `${now > before ? 'Smaller' : 'Bigger'} loss than ${C.money(-before)} in ${prev.label}`, dir: now > before ? 'up' : 'down' };
+    }
+    if (!before) return null;
+    const pct = Math.round((now / before - 1) * 100);
+    if (pct === 0) return { text: `About the same as ${prev.label}`, dir: 'flat' };
+    return { text: `${pct > 0 ? '+' : '−'}${Math.abs(pct).toLocaleString('en-IN')}% ${on} (${C.money(before)})`, dir: pct > 0 ? 'up' : 'down' };
+  }
+
   function top(data) {
     const n = data.findings.length;
     const long = data.company.length > 60;
@@ -143,7 +161,11 @@
         el('dl', { class: 'facts' }, S.facts(data).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))))),
       el('div', { class: 'wrap' },
         el('ul', { class: 'figures' }, figures(data).map((f) => {
-          const body = [el('span', { class: 'fig-label' }, f.label), el('span', { class: 'fig-value' }, f.value), f.note ? el('span', { class: 'fig-note' }, f.note) : null, f.spark ? spark(data.years) : null];
+          const body = [el('span', { class: 'fig-label' }, f.label), el('span', { class: 'fig-value' }, f.value),
+            f.change ? el('span', { class: `fig-change ${f.change.dir}` }, f.change.text) : null,
+            f.note ? el('span', { class: 'fig-note' }, f.note) : null,
+            f.source ? el('span', { class: 'fig-source' }, f.source) : null,
+            f.spark ? spark(data.years) : null];
           return el('li', { class: f.tone || null }, f.href ? el('a', { class: 'fig', href: f.href, 'aria-label': `${f.value} problems in the filings. See how we handled ${n === 1 ? 'it' : 'them'}` }, body) : el('div', { class: 'fig' }, body));
         })),
         attention(data)));
@@ -187,7 +209,6 @@
       entries.forEach((e) => {
         if (!e.isIntersecting) return;
         links.forEach((a) => a.removeAttribute('aria-current'));
-        if (e.target.id === 'top') { document.querySelector('.nav').scrollLeft = 0; return; } // back at the top: nothing highlighted
         const a = links.get(e.target.id);
         if (a) {
           a.setAttribute('aria-current', 'true');
@@ -197,8 +218,6 @@
       });
     }, { rootMargin: '-45% 0px -50% 0px' });
     links.forEach((a, id) => { const s = document.getElementById(id); if (s) spy.observe(s); });
-    const head = document.getElementById('top');
-    if (head) spy.observe(head);
   }
 
   // ---------- entrances ----------
@@ -449,7 +468,17 @@
             el('p', { class: 'lead' }, items.length ? 'What the filings say, and what we did about it. We never correct anything silently.' : 'Every filing could be read as it was written.')),
           items.length ? el('div', { class: 'filter', role: 'group', 'aria-label': 'Show problems by status' }, buttons) : null,
           shown),
-        items.length ? el('div', { class: 'problems-main' }, list, more) : null));
+        items.length ? el('div', { class: 'problems-main' }, uncertain(data), list, more) : null));
+  }
+
+  // Everything we could not settle, in one place, before the full list.
+  function uncertain(data) {
+    const open = data.findings.map((f, i) => ({ f, i })).filter(({ f }) => f.status !== 'Fixed');
+    if (!open.length) return el('div', { class: 'uncertain settled' }, el('h3', {}, 'Nothing remains uncertain'), el('p', {}, 'Every problem we found could be settled from the filings themselves.'));
+    return el('div', { class: 'uncertain' },
+      el('h3', {}, 'What remains uncertain'),
+      el('p', {}, `The filings alone can’t settle ${open.length === 1 ? 'this' : `these ${open.length}`}. Check the originals before relying on ${open.length === 1 ? 'it' : 'them'}.`),
+      el('ul', {}, open.map(({ f, i }) => el('li', {}, tag(f.status), el('a', { href: `#problem-${i + 1}` }, f.title)))));
   }
 
   // ---------- every filing ----------

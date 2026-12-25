@@ -108,6 +108,12 @@ button { cursor: pointer; }
 .fig-label { color: var(--muted); font-size: .9375rem; }
 .fig-value { color: var(--ink); font-weight: 600; white-space: nowrap; font-size: clamp(1.625rem, 2.3vw, 2.125rem); line-height: 1.05; letter-spacing: -0.035em; }
 .fig-note { color: var(--text); font-size: .9375rem; line-height: 1.4; }
+.fig-change { font-size: .9375rem; font-weight: 600; line-height: 1.35; color: var(--muted); }
+.fig-change.up { color: var(--ok); }
+.fig-change.down { color: var(--loss); }
+.fig-change.up::before { content: '▲ '; font-size: .75em; }
+.fig-change.down::before { content: '▼ '; font-size: .75em; }
+.fig-source { margin-top: auto; padding-top: 10px; color: var(--muted); font-size: .8125rem; line-height: 1.4; }
 .figures li.loss .fig-value { color: var(--loss); }
 .figures li:has(> a) { background: var(--brand); }
 .figures li:has(> a) .fig-label, .figures li:has(> a) .fig-note { color: #f6eaf9; }
@@ -123,7 +129,8 @@ button { cursor: pointer; }
 @media (max-width: 720px) {
   .figures { gap: 8px; }
   .fig { padding: 16px 14px 18px; gap: 4px; }
-  .fig-label, .fig-note { font-size: .8125rem; }
+  .fig-label, .fig-note, .fig-change { font-size: .8125rem; }
+  .fig-source { font-size: .75rem; }
   .fig-value { font-size: clamp(1.0625rem, 5vw, 1.5rem); overflow-wrap: normal; }
   .spark { height: 36px; gap: 2px; }
 }
@@ -278,6 +285,14 @@ button { cursor: pointer; }
 .filter-btn[aria-pressed=true] .f-text { color: #c9d0da; }
 .filter-btn[aria-pressed=true].all .f-label::before { background: #fff; }
 
+.uncertain { margin-bottom: 20px; background: var(--loss-soft); border-radius: var(--radius); padding: 24px; }
+.uncertain.settled { background: var(--ok-soft); }
+.uncertain h3 { font-size: 1.25rem; letter-spacing: -0.02em; }
+.uncertain p { margin-top: 6px; color: var(--text); }
+.uncertain ul { margin-top: 14px; display: grid; gap: 8px; }
+.uncertain li { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; background: #fff; border-radius: 10px; padding: 10px 14px; }
+.uncertain li a { color: var(--ink); font-weight: 500; text-decoration-color: #c3c9d2; }
+.uncertain li a:hover { color: var(--purple); }
 .problems { display: grid; gap: 12px; }
 .problems > li { background: var(--tone); border-radius: var(--radius); padding: 24px; box-shadow: inset 4px 0 0 var(--ink); scroll-margin-top: calc(var(--bar-h) + 16px); }
 .problems > li.fixed { box-shadow: inset 4px 0 0 var(--ok); }
