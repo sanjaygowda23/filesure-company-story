@@ -9,34 +9,59 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 14V9h3v5zM6.5 14V6h3v8zM11 14V2h3v12z' fill='%23864D94'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
+  <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the story</a>
   <div id="banner" class="banner" hidden></div>
 
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <a class="brand" href="#top">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14V9h3v5zM6.5 14V6h3v8zM11 14V2h3v12z"/></svg>
+        <span>Company story</span>
+      </a>
+      <nav class="nav" aria-label="Sections">
+        <a href="#chart">Money</a>
+        <a href="#years">Year by year</a>
+        <a href="#problems">Problems <span class="count" id="nav-count"></span></a>
+        <a href="#filings">Filings</a>
+        <a href="#try">Try a file</a>
+      </nav>
+    </div>
+  </header>
+
   <main id="main">
     <div id="page"><p class="wrap loading" role="status">Reading the filings…</p></div>
 
-    <section class="wrap section try" aria-labelledby="try-title">
-      <div>
-        <h2 id="try-title">Try another file</h2>
-        <p class="lead">Open any filings file in the same JSON format. It is read in your browser and never uploaded.</p>
-      </div>
-      <div class="try-actions">
-        <label class="button">Open a file<input id="file" type="file" accept=".json,application/json"></label>
-        <p>Or see how the page copes with:</p>
-        <div class="chips">
-          <button type="button" data-sample="empty">No filings</button>
-          <button type="button" data-sample="notFilings">The wrong kind of file</button>
-          <button type="button" data-sample="wrong">Broken values</button>
-          <button type="button" data-sample="long">41 years of filings</button>
+    <section class="try" id="try" aria-labelledby="try-title">
+      <div class="wrap try-in">
+        <div>
+          <h2 id="try-title">Try another file</h2>
+          <p class="lead">Open any filings file in the same JSON format. It is read in your browser and never uploaded.</p>
+          <p class="try-label">Or see how the page copes with:</p>
+          <div class="chips">
+            <button type="button" data-sample="empty">No filings</button>
+            <button type="button" data-sample="notFilings">The wrong kind of file</button>
+            <button type="button" data-sample="wrong">Broken values</button>
+            <button type="button" data-sample="long">41 years of filings</button>
+          </div>
         </div>
+        <label class="drop" id="drop">
+          <input id="file" type="file" accept=".json,application/json">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m0 0-4.5 4.5M12 4l4.5 4.5M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+          <span class="drop-title">Drop a JSON file here</span>
+          <span class="drop-or">or <span class="drop-pick">choose one from your device</span></span>
+        </label>
       </div>
     </section>
   </main>
 
-  <footer class="wrap footer">
-    <p>Built as a take-home project for FileSure. Amounts are in Indian rupees. 1 crore is 100 lakh. A financial year runs from April to March.</p>
+  <footer class="footer">
+    <div class="wrap footer-in">
+      <p class="footer-name">A company’s story, told from its filings</p>
+      <p>Built as a take-home project for FileSure. Amounts are in Indian rupees. 1 crore is 100 lakh. A financial year runs from April to March.</p>
+    </div>
   </footer>
 
   <noscript><p class="wrap">This page needs JavaScript to read the filings. Please turn it on and reload.</p></noscript>

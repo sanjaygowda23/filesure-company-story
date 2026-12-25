@@ -78,7 +78,10 @@
 
   function showState(title, text) {
     document.title = title;
-    page.replaceChildren(el('div', { class: 'wrap state', role: 'status' }, el('h1', { tabindex: -1 }, title), el('p', {}, text)));
+    page.replaceChildren(el('div', { class: 'wrap state', role: 'status' },
+      el('h1', { tabindex: -1 }, title), el('p', {}, text),
+      el('a', { class: 'button', href: '#try' }, 'Try another file')));
+    syncNav({ findings: [] });
   }
 
   // ---------- page ----------
@@ -94,18 +97,106 @@
     );
     const cols = page.querySelector('.columns');
     if (cols) cols.scrollLeft = cols.scrollWidth; // long histories start at the latest year
+    syncNav(data);
+    reveal();
+  }
+
+  // The four numbers a reader wants first: how big, how profitable, how fast, and what's wrong.
+  function figures(data) {
+    const known = data.years.filter((y) => !y.missing);
+    const [first, last] = [known[0], known[known.length - 1]];
+    const out = [];
+    if (last) {
+      out.push({ label: `Revenue in ${last.label}`, value: C.money(last.revenue), note: last.assumed ? 'Our reading of the unit' : null });
+      out.push({ label: `${last.profit < 0 ? 'Loss' : 'Profit'} in ${last.label}`, value: C.money(Math.abs(last.profit)), note: S.kept(last), tone: last.profit < 0 ? 'loss' : null });
+    }
+    if (first && last && first !== last && first.revenue > 0) {
+      const times = last.revenue / first.revenue;
+      const change = Math.round((times - 1) * 100);
+      out.push({
+        label: `Revenue since ${first.label}`,
+        value: times >= 2 ? `${times < 10 ? times.toFixed(1) : Math.round(times).toLocaleString('en-IN')}× larger` : `${change >= 0 ? '+' : '−'}${Math.abs(change)}%`,
+        note: `${C.money(first.revenue)} to ${C.money(last.revenue)}`,
+        tone: change < 0 ? 'loss' : null,
+      });
+    }
+    const n = data.findings.length;
+    const count = (s) => data.findings.filter((f) => f.status === s).length;
+    out.push({
+      label: 'Problems in the filings', value: String(n), href: n ? '#problems' : null,
+      note: n ? ['Fixed', 'Our reading', 'Left open'].filter(count).map((s) => `${count(s)} ${s.toLowerCase()}`).join(', ') : 'None found',
+    });
+    return out;
   }
 
   function top(data) {
     const n = data.findings.length;
-    return el('header', { class: 'wrap top' },
-      el('div', {},
-        el('p', { class: 'company' }, data.company),
-        data.note ? el('p', { class: 'small' }, String(data.note)) : null,
-        el('h1', { tabindex: -1 }, S.headline(data.years)),
-        el('p', { class: 'summary' }, S.summary(data)),
-        n ? el('p', { class: 'found' }, el('a', { href: '#problems' }, `We found ${C.plural(n, 'problem')} in the filings. See how we handled ${n === 1 ? 'it' : 'them'}`)) : null),
-      el('dl', { class: 'facts' }, S.facts(data).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))));
+    const long = data.company.length > 60;
+    return el('header', { class: 'top', id: 'top' },
+      el('div', { class: 'wrap hero' },
+        el('div', { class: 'hero-main' },
+          el('h1', { tabindex: -1, class: long ? 'long' : null }, data.company),
+          el('p', { class: 'statement' }, `${S.headline(data.years)}.`),
+          el('p', { class: 'summary' }, S.summary(data)),
+          data.note ? el('p', { class: 'note' }, String(data.note)) : null),
+        el('dl', { class: 'facts' }, S.facts(data).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))))),
+      el('div', { class: 'wrap' },
+        el('ul', { class: 'figures' }, figures(data).map((f) => {
+          const body = [el('span', { class: 'fig-label' }, f.label), el('span', { class: 'fig-value' }, f.value), f.note ? el('span', { class: 'fig-note' }, f.note) : null];
+          return el('li', { class: f.tone || null }, f.href ? el('a', { class: 'fig', href: f.href, 'aria-label': `${f.value} problems in the filings. See how we handled ${n === 1 ? 'it' : 'them'}` }, body) : el('div', { class: 'fig' }, body));
+        }))));
+  }
+
+  // ---------- section bar ----------
+
+  function syncNav(data) {
+    const count = document.getElementById('nav-count');
+    if (count) count.textContent = data.findings.length || '';
+    document.querySelectorAll('.nav a').forEach((a) => {
+      a.hidden = !document.querySelector(a.getAttribute('href'));
+    });
+  }
+
+  let spy;
+  function watchSections() {
+    if (!('IntersectionObserver' in window)) return;
+    if (spy) spy.disconnect();
+    const links = new Map([...document.querySelectorAll('.nav a')].map((a) => [a.getAttribute('href').slice(1), a]));
+    spy = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (!e.isIntersecting) return;
+        links.forEach((a) => a.removeAttribute('aria-current'));
+        if (e.target.id === 'top') { document.querySelector('.nav').scrollLeft = 0; return; } // back at the top: nothing highlighted
+        const a = links.get(e.target.id);
+        if (a) {
+          a.setAttribute('aria-current', 'true');
+          const nav = a.parentElement; // keep the current link in view on a phone, without moving the page
+          nav.scrollLeft = Math.max(0, a.offsetLeft - nav.offsetLeft - 16);
+        }
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' });
+    links.forEach((a, id) => { const s = document.getElementById(id); if (s) spy.observe(s); });
+    const head = document.getElementById('top');
+    if (head) spy.observe(head);
+  }
+
+  // ---------- entrances ----------
+
+  let rise;
+  function reveal() {
+    watchSections();
+    const parts = [...document.querySelectorAll('.top .hero-main > *, .top .facts, .figures li, .section-head > *, .chart-area, .years > li, .problems > li, .filings details')];
+    if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (rise) rise.disconnect();
+    rise = new IntersectionObserver((entries) => {
+      entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); rise.unobserve(e.target); } });
+    }, { rootMargin: '0px 0px -8% 0px' });
+    parts.forEach((p) => {
+      const siblings = [...p.parentElement.children];
+      p.style.setProperty('--i', Math.min(siblings.indexOf(p), 6));
+      p.classList.add('rise');
+      rise.observe(p);
+    });
   }
 
   // ---------- chart ----------
@@ -219,11 +310,12 @@
     data.findings.forEach((f, i) => { f.anchor = `problem-${i + 1}`; });
     update();
 
-    return el('section', { class: 'wrap section', 'aria-labelledby': 'chart-title' },
-      el('div', { class: 'chart-head' },
-        el('h2', { id: 'chart-title' }, 'Revenue and profit'),
+    return el('section', { class: 'band', id: 'chart', 'aria-labelledby': 'chart-title' }, el('div', { class: 'wrap' },
+      el('div', { class: 'chart-head section-head' },
+        el('div', {},
+          el('h2', { id: 'chart-title' }, 'Revenue and profit'),
+          reading),
         changed.length ? el('div', { class: 'switch', role: 'group', 'aria-label': 'Which numbers to show' }, modeButtons) : null),
-      reading,
       el('div', { class: 'chart-area' },
         el('div', { class: 'chart' },
           el('p', { class: 'chart-label' }, `Revenue, in ₹ ${revUnit[0]}`),
@@ -233,16 +325,24 @@
             minPro < 0 ? el('span', {}, el('i', { class: 'loss' }), 'Loss') : null,
             anyAssumed ? assumedKey : null,
             years.length > 14 ? el('span', {}, 'Scroll sideways for earlier years') : null)),
-        detail));
+        detail)));
   }
 
   // ---------- year by year ----------
 
   function eventItem(e) {
     const isReturn = e.form === 'Annual return';
-    return el('li', {},
+    return el('li', { class: e.doubtful ? 'doubtful' : null },
       el('span', { class: 'date' }, isReturn ? 'Annual return' : C.showDate(e.when)),
-      el('span', {}, S.eventText(e), e.doubtful ? el('span', { class: 'doubt' }, `Date in doubt: filed as ${C.showDate(e.date)}`) : null));
+      el('span', { class: 'what' }, S.eventText(e), e.doubtful ? el('span', { class: 'doubt' }, `Date in doubt: filed as ${C.showDate(e.date)}`) : null));
+  }
+
+  // The year's own numbers, shown large beside its story.
+  function yearFigures(y) {
+    if (y.missing) return el('p', { class: 'y-none' }, 'No accounts');
+    return el('dl', { class: 'y-figs' },
+      el('div', {}, el('dt', {}, 'Revenue'), el('dd', {}, C.money(y.revenue))),
+      el('div', { class: y.profit < 0 ? 'loss' : null }, el('dt', {}, y.profit < 0 ? 'Loss' : 'Profit'), el('dd', {}, C.money(Math.abs(y.profit)))));
   }
 
   function yearByYear(data) {
@@ -251,28 +351,30 @@
     const rows = data.years.map((y, i) => {
       const story = S.yearStory(data.years, i, data);
       const events = data.events.filter((e) => S.eventYear(e) === y.fy);
-      return el('li', {},
-        el('p', { class: 'when' }, y.label),
-        el('div', {},
+      const kind = y.missing ? 'missing' : y.profit < 0 ? 'loss' : y.assumed ? 'assumed' : null;
+      return el('li', { class: kind },
+        el('div', { class: 'when' }, el('p', { class: 'y-label' }, y.label), yearFigures(y)),
+        el('div', { class: 'story' },
           el('h3', {}, story.title),
           el('p', { class: 'text' }, story.text),
           events.length ? el('ul', { class: 'events' }, events.map(eventItem)) : null));
     });
     const outside = data.events.filter((e) => { const fy = S.eventYear(e); return fy == null || fy < first || fy > last; });
     if (outside.length) {
-      rows.push(el('li', {}, el('p', { class: 'when' }, 'Other filings'),
-        el('div', {}, el('h3', {}, 'Outside the years above, or with no clear date'), el('ul', { class: 'events' }, outside.map(eventItem)))));
+      rows.push(el('li', { class: 'missing' }, el('div', { class: 'when' }, el('p', { class: 'y-label' }, 'Other filings')),
+        el('div', { class: 'story' }, el('h3', {}, 'Outside the years above, or with no clear date'), el('ul', { class: 'events' }, outside.map(eventItem)))));
     }
-    return el('section', { class: 'wrap section', 'aria-labelledby': 'years-title' },
-      el('h2', { id: 'years-title' }, 'What happened, year by year'),
-      el('p', { class: 'lead' }, 'Loans, shares and director changes sit in the year they were filed.'),
+    return el('section', { class: 'wrap section', id: 'years', 'aria-labelledby': 'years-title' },
+      el('div', { class: 'section-head' },
+        el('h2', { id: 'years-title' }, 'What happened, year by year'),
+        el('p', { class: 'lead' }, 'Each year’s numbers, what they mean, and what was filed. Loans, shares and director changes sit in the year they were filed.')),
       ...limited(el('ol', { class: 'years' }), rows, 12, 'years'));
   }
 
   function otherEvents(data) {
-    return el('section', { class: 'wrap section' },
-      el('h2', {}, 'What was filed'),
-      data.events.length ? el('div', {}, ...limited(el('ul', { class: 'events' }), data.events.map(eventItem), 20, 'filings')) : el('p', { class: 'lead' }, 'Nothing in this file could be read.'));
+    return el('section', { class: 'wrap section', id: 'years' },
+      el('div', { class: 'section-head' }, el('h2', {}, 'What was filed')),
+      data.events.length ? el('div', {}, ...limited(el('ul', { class: 'events plain' }), data.events.map(eventItem), 20, 'filings')) : el('p', { class: 'lead' }, 'Nothing in this file could be read.'));
   }
 
   // ---------- problems ----------
@@ -282,23 +384,46 @@
     'Our reading': 'Very likely, but check the original.',
     'Left open': 'This data can’t settle it, so we say so.',
   };
-  const tag = (status) => el('span', { class: `status ${status.toLowerCase().replace(' ', '-')}` }, status);
+  const slug = (status) => status.toLowerCase().replace(' ', '-');
+  const tag = (status) => el('span', { class: `status ${slug(status)}` }, status);
 
   function problems(data) {
-    const items = data.findings.map((f, i) => el('li', { id: `problem-${i + 1}` },
-      tag(f.status),
-      el('div', {},
-        el('h3', {}, f.title),
-        el('div', { class: 'pair' },
-          el('div', {}, el('h4', {}, 'What the filings say'), el('p', {}, f.found)),
-          el('div', {}, el('h4', {}, 'What we did'), el('p', {}, f.did))),
-        f.ids.length ? el('p', { class: 'ids' }, 'Filings: ', [...new Set(f.ids)].slice(0, 8).map((id) =>
-          el('a', { href: '#filings', onclick: (e) => { e.preventDefault(); openFiling(id); } }, id))) : null)));
+    const items = data.findings.map((f, i) => el('li', { id: `problem-${i + 1}`, class: slug(f.status), 'data-status': f.status },
+      el('div', { class: 'p-head' }, tag(f.status), el('h3', {}, f.title)),
+      el('div', { class: 'pair' },
+        el('div', {}, el('h4', {}, 'What the filings say'), el('p', {}, f.found)),
+        el('div', {}, el('h4', {}, 'What we did'), el('p', {}, f.did))),
+      f.ids.length ? el('p', { class: 'ids' }, el('span', {}, 'Filings'), [...new Set(f.ids)].slice(0, 8).map((id) =>
+        el('a', { href: '#filings', onclick: (e) => { e.preventDefault(); openFiling(id); } }, id))) : null));
     const used = Object.keys(STATUS).filter((s) => data.findings.some((f) => f.status === s));
+    const list = el('ol', { class: 'problems' });
+    const [, more] = limited(list, items, 12, 'problems');
+
+    // The legend doubles as a filter: "show me only what is still open".
+    let current = 'all';
+    const options = [['all', 'All problems', items.length, 'Everything we found, most serious first.'],
+      ...used.map((s) => [s, s, data.findings.filter((f) => f.status === s).length, STATUS[s]])];
+    const buttons = options.map(([key, label, count, text]) => el('button', {
+      type: 'button', class: `filter-btn ${key === 'all' ? 'all' : slug(key)}`, 'aria-pressed': String(key === current),
+      onclick: () => {
+        current = key;
+        buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(options[i][0] === current)));
+        if (more) more.remove();
+        items.forEach((li) => { li.hidden = current !== 'all' && li.dataset.status !== current; });
+        shown.textContent = current === 'all' ? '' : `Showing ${C.plural(items.filter((li) => !li.hidden).length, 'problem')} marked “${current}”.`;
+      },
+    }, el('span', { class: 'f-top' }, el('span', { class: 'f-label' }, label), el('span', { class: 'f-count' }, String(count))), el('span', { class: 'f-text' }, text)));
+    const shown = el('p', { class: 'visually-hidden', 'aria-live': 'polite' });
+
     return el('section', { class: 'wrap section', id: 'problems', 'aria-labelledby': 'problems-title' },
-      el('h2', { id: 'problems-title' }, items.length ? `${C.plural(items.length, 'problem')} in the filings, and what we did` : 'No problems found in these filings'),
-      items.length ? el('ul', { class: 'statuses' }, used.map((s) => el('li', {}, tag(s), el('span', {}, STATUS[s])))) : null,
-      ...limited(el('ol', { class: 'problems' }), items, 12, 'problems'));
+      el('div', { class: 'problems-grid' },
+        el('div', { class: 'problems-side' },
+          el('div', { class: 'section-head' },
+            el('h2', { id: 'problems-title' }, items.length ? `${C.plural(items.length, 'problem')} in the filings` : 'No problems found in these filings'),
+            el('p', { class: 'lead' }, items.length ? 'What the filings say, and what we did about it. We never correct anything silently.' : 'Every filing could be read as it was written.')),
+          items.length ? el('div', { class: 'filter', role: 'group', 'aria-label': 'Show problems by status' }, buttons) : null,
+          shown),
+        items.length ? el('div', { class: 'problems-main' }, list, more) : null));
   }
 
   // ---------- every filing ----------
@@ -319,9 +444,10 @@
     const [, more] = limited(body, rows, 40, 'filings');
     const head = el('thead', {}, el('tr', {}, ['Number', 'Form', 'Filed', 'For year', 'Contents', 'How we used it'].map((h) => el('th', { scope: 'col' }, h))));
     return el('section', { class: 'wrap section filings', id: 'filings', 'aria-labelledby': 'filings-title' },
-      el('h2', { id: 'filings-title' }, 'The original filings'),
-      el('p', { class: 'lead' }, 'Exactly as they came, with mistakes left in, so you can check our work.'),
-      el('details', {}, el('summary', {}, `See all ${C.plural(rows.length, 'filing')}`), el('table', {}, head, body), more));
+      el('div', { class: 'section-head' },
+        el('h2', { id: 'filings-title' }, 'The original filings'),
+        el('p', { class: 'lead' }, 'Exactly as they came, with mistakes left in, so you can check our work. Crossed-out rows were not used.')),
+      el('details', {}, el('summary', {}, `See all ${C.plural(rows.length, 'filing')}`), el('div', { class: 'table-wrap' }, el('table', {}, head, body)), more));
   }
 
   function openFiling(id) {
@@ -338,16 +464,24 @@
 
   // ---------- start ----------
 
-  document.getElementById('file').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    e.target.value = '';
+  async function openFile(file) {
     if (!file) return;
     if (file.size > 5e6) {
       loadOther(' ', file.name);
       return showState('This file is too big', 'The page reads files up to 5 MB. Try a smaller one.');
     }
     loadOther(await file.text(), file.name);
+  }
+  document.getElementById('file').addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    openFile(file);
   });
+  // Drag a file onto the drop area instead of picking it.
+  const drop = document.getElementById('drop');
+  ['dragenter', 'dragover'].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((t) => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', (e) => { e.preventDefault(); openFile(e.dataTransfer.files[0]); });
   document.querySelectorAll('[data-sample]').forEach((b) =>
     b.addEventListener('click', () => loadOther(window.Samples[b.dataset.sample](), `a test file: ${b.textContent.toLowerCase()}`)));
 
