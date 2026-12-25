@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en-IN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>A company’s story, from its filings</title>
+  <meta name="description" content="Nine years of one company’s filings, turned into a story you can read in a minute.">
+  <meta name="theme-color" content="#ffffff">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 14V9h3v5zM6.5 14V6h3v8zM11 14V2h3v12z' fill='%23864D94'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to the story</a>
+  <div id="banner" class="banner" hidden></div>
+
+  <main id="main">
+    <div id="page"><p class="wrap loading" role="status">Reading the filings…</p></div>
+
+    <section class="wrap section try" aria-labelledby="try-title">
+      <div>
+        <h2 id="try-title">Try another file</h2>
+        <p class="lead">Open any filings file in the same JSON format. It is read in your browser and never uploaded.</p>
+      </div>
+      <div class="try-actions">
+        <label class="button">Open a file<input id="file" type="file" accept=".json,application/json"></label>
+        <p>Or see how the page copes with:</p>
+        <div class="chips">
+          <button type="button" data-sample="empty">No filings</button>
+          <button type="button" data-sample="notFilings">The wrong kind of file</button>
+          <button type="button" data-sample="wrong">Broken values</button>
+          <button type="button" data-sample="long">41 years of filings</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p>Built as a take-home project for FileSure. Amounts are in Indian rupees. 1 crore is 100 lakh. A financial year runs from April to March.</p>
+  </footer>
+
+  <noscript><p class="wrap">This page needs JavaScript to read the filings. Please turn it on and reload.</p></noscript>
+  <script src="clean.js"></script>
+  <script src="story.js"></script>
+  <script src="samples.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

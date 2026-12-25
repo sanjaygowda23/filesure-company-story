@@ -1,0 +1,358 @@
+/*
+ * app.js: puts the cleaned data on the page.
+ * Flow: load text -> parse JSON -> cleanFilings() -> render.
+ */
+(function () {
+  const C = window.Clean;
+  const S = window.Story;
+  const page = document.getElementById('page');
+  const banner = document.getElementById('banner');
+  const HOME = 'data/filings.json';
+
+  // Builds an element. Text always goes in as text, never as HTML,
+  // so a filings file can't inject code into the page.
+  function el(tag, attrs = {}, ...kids) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') node.className = v;
+      else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+      else if (k === 'style') node.style.cssText = v;
+      else node.setAttribute(k, v === true ? '' : v);
+    }
+    node.append(...kids.flat().filter((x) => x != null && x !== false));
+    return node;
+  }
+
+  // Shows the first few items and a button for the rest.
+  function limited(listEl, items, max, label) {
+    items.forEach((item, i) => { if (i >= max) item.hidden = true; });
+    listEl.append(...items);
+    if (items.length <= max) return [listEl];
+    const button = el('button', { class: 'more', type: 'button', onclick: () => {
+      items.forEach((item) => { item.hidden = false; });
+      items[max].tabIndex = -1;
+      items[max].focus({ preventScroll: true });
+      button.remove();
+    } }, `Show all ${items.length} ${label}`);
+    return [listEl, button];
+  }
+
+  // ---------- loading ----------
+
+  async function loadHome() {
+    banner.hidden = true;
+    try {
+      const res = await fetch(HOME);
+      if (!res.ok) throw new Error(res.status);
+      show(await res.text());
+    } catch (e) {
+      showState('The filings didn’t load', 'Check your connection and reload the page. If you opened this page straight from a folder, run it from a web server instead.');
+    }
+  }
+
+  function loadOther(text, name) {
+    banner.replaceChildren(`Showing ${name}. `, el('button', { type: 'button', onclick: () => { loadHome().then(toTop); } }, 'Back to the original company'));
+    banner.hidden = false;
+    show(text);
+    toTop();
+  }
+
+  function toTop() {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    const h1 = page.querySelector('h1');
+    if (h1) h1.focus({ preventScroll: true });
+  }
+
+  function show(text) {
+    if (!text.trim()) return showState('This file is empty', 'Open a JSON file that has a list of filings in it.');
+    let raw;
+    try { raw = JSON.parse(text); } catch (e) {
+      return showState('This isn’t a filings file', 'The page reads JSON files, and this one isn’t valid JSON. Check that you picked the right file.');
+    }
+    const data = C.cleanFilings(raw);
+    if (!data.ok) return showState('This isn’t a filings file', `${data.reason} Check that you picked the right file.`);
+    if (!data.filings.length) return showState(`${data.company} has no filings yet`, 'The story starts with the first filing. Once there is one, its years, money and people will show here.');
+    render(data);
+  }
+
+  function showState(title, text) {
+    document.title = title;
+    page.replaceChildren(el('div', { class: 'wrap state', role: 'status' }, el('h1', { tabindex: -1 }, title), el('p', {}, text)));
+  }
+
+  // ---------- page ----------
+
+  function render(data) {
+    document.title = `${data.company}: the story in its filings`;
+    const hasAccounts = data.years.some((y) => !y.missing);
+    page.replaceChildren(
+      top(data),
+      ...(hasAccounts ? [chart(data), yearByYear(data)] : [otherEvents(data)]),
+      problems(data),
+      filingsTable(data),
+    );
+    const cols = page.querySelector('.columns');
+    if (cols) cols.scrollLeft = cols.scrollWidth; // long histories start at the latest year
+  }
+
+  function top(data) {
+    const n = data.findings.length;
+    return el('header', { class: 'wrap top' },
+      el('div', {},
+        el('p', { class: 'company' }, data.company),
+        data.note ? el('p', { class: 'small' }, String(data.note)) : null,
+        el('h1', { tabindex: -1 }, S.headline(data.years)),
+        el('p', { class: 'summary' }, S.summary(data)),
+        n ? el('p', { class: 'found' }, el('a', { href: '#problems' }, `We found ${C.plural(n, 'problem')} in the filings. See how we handled ${n === 1 ? 'it' : 'them'}`)) : null),
+      el('dl', { class: 'facts' }, S.facts(data).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v)))));
+  }
+
+  // ---------- chart ----------
+
+  function chart(data) {
+    const years = data.years;
+    let mode = 'clean'; // or 'filed': the numbers with none of our corrections
+    let selected = years.map((y) => !y.missing).lastIndexOf(true);
+    const value = (y, key) => (mode === 'clean' ? y[key] : y.filed[key]);
+
+    // One scale for both modes, so switching shows what really moves.
+    const known = years.filter((y) => !y.missing);
+    const all = (key) => known.flatMap((y) => [y[key], y.filed[key]]);
+    const maxRev = Math.max(1, ...all('revenue'));
+    const maxPro = Math.max(0, ...all('profit'));
+    const minPro = Math.min(0, ...all('profit'));
+    const range = maxPro - minPro || 1;
+    const revUnit = maxRev >= C.CRORE ? ['crore', C.CRORE, 2] : ['lakh', C.LAKH, 1];
+    const proUnit = range >= 10 * C.CRORE ? ['crore', C.CRORE, 2] : ['lakh', C.LAKH, 1];
+    const short = (v, [, size, dp]) => {
+      const n = v / size;
+      return n.toLocaleString('en-IN', { maximumFractionDigits: Math.abs(n) >= 1000 ? 0 : dp }).replace('-', '−');
+    };
+
+    const LABEL = 18; // px kept free for the number next to a bar
+    const zero = `calc(${LABEL}px + (100% - ${2 * LABEL}px) * ${maxPro / range})`;
+
+    const cols = years.map((y, i) => {
+      const parts = {};
+      const yearLabel = el('span', { class: 'yr' }, el('span', { class: 'full' }, y.label), el('span', { class: 'short' }, y.label.slice(2)));
+      const button = el('button', { type: 'button', class: 'col', style: `--zero:${zero}`, onclick: () => select(i), onkeydown: (e) => keys(e, i) },
+        el('span', { class: 'plot rev' }, y.missing ? el('span', { class: 'none' }, 'No data')
+          : [parts.rev = el('span', { class: 'bar' }), parts.revNum = el('span', { class: 'num' })]),
+        el('span', { class: 'plot pro' }, y.missing ? null
+          : [parts.pro = el('span', { class: 'bar' }), parts.proNum = el('span', { class: 'num' })]),
+        yearLabel);
+      return { y, button, ...parts };
+    });
+
+    const reading = el('p', { class: 'reading', 'aria-live': 'polite' });
+    const detail = el('div', { class: 'detail', 'aria-live': 'polite' });
+    const modeButtons = [['clean', 'Corrected'], ['filed', 'As filed']].map(([m, label]) =>
+      el('button', { type: 'button', onclick: () => { mode = m; update(); }, 'data-mode': m }, label));
+    const changed = known.filter((y) => y.revenue !== y.filed.revenue || y.profit !== y.filed.profit);
+    const assumedKey = el('span', {}, el('i', { class: 'assumed' }), 'Our reading, not certain');
+    const anyAssumed = known.some((y) => y.assumed);
+
+    function select(i) { selected = i; update(); }
+    function keys(e, i) {
+      const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      const next = cols[i + step];
+      if (!step || !next) return;
+      e.preventDefault();
+      select(i + step);
+      next.button.focus();
+    }
+
+    function update() {
+      cols.forEach(({ y, button, rev, revNum, pro, proNum }, i) => {
+        button.setAttribute('aria-pressed', i === selected);
+        button.tabIndex = i === selected ? 0 : -1;
+        if (y.missing) { button.setAttribute('aria-label', `${y.label}: no accounts`); return; }
+        const [r, p] = [value(y, 'revenue'), value(y, 'profit')];
+        const assumed = mode === 'clean' && y.assumed;
+        button.setAttribute('aria-label', `${y.label}: revenue ${C.money(r)}, ${p < 0 ? 'loss' : 'profit'} ${C.money(Math.abs(p))}`);
+
+        const revHeight = `calc((100% - ${LABEL}px) * ${r / maxRev})`;
+        rev.style.height = `max(2px, ${revHeight})`;
+        rev.classList.toggle('assumed', !!assumed);
+        revNum.style.bottom = `calc((100% - ${LABEL}px) * ${r / maxRev} + 2px)`;
+        revNum.textContent = short(r, revUnit);
+
+        const size = `(100% - ${2 * LABEL}px) * ${Math.abs(p) / range}`;
+        pro.style.height = `max(2px, calc(${size}))`;
+        pro.style.top = p < 0 ? zero : `calc(${zero} - max(2px, ${size}))`;
+        pro.classList.toggle('loss', p < 0);
+        pro.classList.toggle('assumed', !!assumed && p >= 0);
+        proNum.style.top = p < 0 ? `calc(${zero} + ${size})` : `calc(${zero} - ${size} - ${LABEL}px)`;
+        proNum.textContent = short(p, proUnit);
+      });
+      modeButtons.forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === mode));
+      reading.textContent = mode === 'clean'
+        ? (changed.length ? `We changed ${C.listWords(changed.map((y) => y.label))} from what was first filed. Switch to “As filed” to see the difference.` : 'Pick a year to see its numbers.')
+        : `These are the first numbers filed, unit and all. ${biggestChange()}`;
+      assumedKey.style.visibility = mode === 'clean' ? '' : 'hidden';
+      drawDetail();
+    }
+
+    function biggestChange() {
+      const y = changed.slice().sort((a, b) => Math.abs(b.revenue - b.filed.revenue) - Math.abs(a.revenue - a.filed.revenue))[0];
+      return y ? `${y.label} drops to ${C.money(y.filed.revenue)}, when it was ${y.assumed ? 'almost certainly ' : ''}${C.money(y.revenue)}.`.replace('drops to', y.filed.revenue < y.revenue ? 'drops to' : 'rises to') : '';
+    }
+
+    function drawDetail() {
+      const y = years[selected];
+      const issues = data.findings.filter((f) => f.years.includes(y.fy));
+      const kids = [el('h3', {}, y.label)];
+      if (y.missing) kids.push(el('p', {}, 'This data has no accounts for this year, so there is no revenue or profit to show.'));
+      else {
+        const now = { revenue: value(y, 'revenue'), profit: value(y, 'profit') };
+        kids.push(
+          el('dl', {},
+            el('div', {}, el('dt', {}, 'Revenue'), el('dd', {}, C.money(now.revenue))),
+            el('div', {}, el('dt', {}, now.profit < 0 ? 'Loss' : 'Profit'), el('dd', {}, C.money(Math.abs(now.profit))))),
+          S.kept(now) ? el('p', {}, `${S.kept(now)}.`) : null);
+      }
+      issues.forEach((f) => kids.push(el('p', {}, el('a', { href: `#${f.anchor}` }, f.title))));
+      detail.replaceChildren(...kids.filter(Boolean));
+    }
+
+    data.findings.forEach((f, i) => { f.anchor = `problem-${i + 1}`; });
+    update();
+
+    return el('section', { class: 'wrap section', 'aria-labelledby': 'chart-title' },
+      el('div', { class: 'chart-head' },
+        el('h2', { id: 'chart-title' }, 'Revenue and profit'),
+        changed.length ? el('div', { class: 'switch', role: 'group', 'aria-label': 'Which numbers to show' }, modeButtons) : null),
+      reading,
+      el('div', { class: 'chart-area' },
+        el('div', { class: 'chart' },
+          el('p', { class: 'chart-label' }, `Revenue, in ₹ ${revUnit[0]}`),
+          el('p', { class: 'chart-label profit' }, `Profit, in ₹ ${proUnit[0]}`),
+          el('div', { class: `columns${years.length > 14 ? ' many' : ''}` }, cols.map((c) => c.button)),
+          el('div', { class: 'key small' },
+            minPro < 0 ? el('span', {}, el('i', { class: 'loss' }), 'Loss') : null,
+            anyAssumed ? assumedKey : null,
+            years.length > 14 ? el('span', {}, 'Scroll sideways for earlier years') : null)),
+        detail));
+  }
+
+  // ---------- year by year ----------
+
+  function eventItem(e) {
+    const isReturn = e.form === 'Annual return';
+    return el('li', {},
+      el('span', { class: 'date' }, isReturn ? 'Annual return' : C.showDate(e.when)),
+      el('span', {}, S.eventText(e), e.doubtful ? el('span', { class: 'doubt' }, `Date in doubt: filed as ${C.showDate(e.date)}`) : null));
+  }
+
+  function yearByYear(data) {
+    const first = data.years[0].fy;
+    const last = data.years[data.years.length - 1].fy;
+    const rows = data.years.map((y, i) => {
+      const story = S.yearStory(data.years, i, data);
+      const events = data.events.filter((e) => S.eventYear(e) === y.fy);
+      return el('li', {},
+        el('p', { class: 'when' }, y.label),
+        el('div', {},
+          el('h3', {}, story.title),
+          el('p', { class: 'text' }, story.text),
+          events.length ? el('ul', { class: 'events' }, events.map(eventItem)) : null));
+    });
+    const outside = data.events.filter((e) => { const fy = S.eventYear(e); return fy == null || fy < first || fy > last; });
+    if (outside.length) {
+      rows.push(el('li', {}, el('p', { class: 'when' }, 'Other filings'),
+        el('div', {}, el('h3', {}, 'Outside the years above, or with no clear date'), el('ul', { class: 'events' }, outside.map(eventItem)))));
+    }
+    return el('section', { class: 'wrap section', 'aria-labelledby': 'years-title' },
+      el('h2', { id: 'years-title' }, 'What happened, year by year'),
+      el('p', { class: 'lead' }, 'Loans, shares and director changes sit in the year they were filed.'),
+      ...limited(el('ol', { class: 'years' }), rows, 12, 'years'));
+  }
+
+  function otherEvents(data) {
+    return el('section', { class: 'wrap section' },
+      el('h2', {}, 'What was filed'),
+      data.events.length ? el('div', {}, ...limited(el('ul', { class: 'events' }), data.events.map(eventItem), 20, 'filings')) : el('p', { class: 'lead' }, 'Nothing in this file could be read.'));
+  }
+
+  // ---------- problems ----------
+
+  const STATUS = {
+    Fixed: 'The data itself shows the answer.',
+    'Our reading': 'Very likely, but check the original.',
+    'Left open': 'This data can’t settle it, so we say so.',
+  };
+  const tag = (status) => el('span', { class: `status ${status.toLowerCase().replace(' ', '-')}` }, status);
+
+  function problems(data) {
+    const items = data.findings.map((f, i) => el('li', { id: `problem-${i + 1}` },
+      tag(f.status),
+      el('div', {},
+        el('h3', {}, f.title),
+        el('div', { class: 'pair' },
+          el('div', {}, el('h4', {}, 'What the filings say'), el('p', {}, f.found)),
+          el('div', {}, el('h4', {}, 'What we did'), el('p', {}, f.did))),
+        f.ids.length ? el('p', { class: 'ids' }, 'Filings: ', [...new Set(f.ids)].slice(0, 8).map((id) =>
+          el('a', { href: '#filings', onclick: (e) => { e.preventDefault(); openFiling(id); } }, id))) : null)));
+    const used = Object.keys(STATUS).filter((s) => data.findings.some((f) => f.status === s));
+    return el('section', { class: 'wrap section', id: 'problems', 'aria-labelledby': 'problems-title' },
+      el('h2', { id: 'problems-title' }, items.length ? `${C.plural(items.length, 'problem')} in the filings, and what we did` : 'No problems found in these filings'),
+      items.length ? el('ul', { class: 'statuses' }, used.map((s) => el('li', {}, tag(s), el('span', {}, STATUS[s])))) : null,
+      ...limited(el('ol', { class: 'problems' }), items, 12, 'problems'));
+  }
+
+  // ---------- every filing ----------
+
+  function rawText(raw) {
+    const skip = ['id', 'form', 'filed', 'financial_year'];
+    const show = (v) => (v !== null && typeof v === 'object' ? (Array.isArray(v) ? v.join(', ') : JSON.stringify(v)) : String(v));
+    return Object.entries(raw).filter(([k]) => !skip.includes(k)).map(([k, v]) => `${k.replace(/_inr$/, ' (₹)').replace(/_/g, ' ')}: ${show(v)}`).join('; ') || 'Nothing else';
+  }
+
+  function filingsTable(data) {
+    const rows = data.filings.map((f) => {
+      const cells = [['Number', f.id], ['Form', f.form], ['Filed', f.rawDate == null ? 'No date' : String(f.rawDate)],
+        ['For year', f.raw.financial_year == null ? 'Not given' : String(f.raw.financial_year)], ['Contents', rawText(f.raw)], ['How we used it', f.use]];
+      return el('tr', { class: f.used ? null : 'unused', 'data-id': f.id }, cells.map(([label, text]) => el('td', { 'data-label': label }, el('span', {}, text))));
+    });
+    const body = el('tbody');
+    const [, more] = limited(body, rows, 40, 'filings');
+    const head = el('thead', {}, el('tr', {}, ['Number', 'Form', 'Filed', 'For year', 'Contents', 'How we used it'].map((h) => el('th', { scope: 'col' }, h))));
+    return el('section', { class: 'wrap section filings', id: 'filings', 'aria-labelledby': 'filings-title' },
+      el('h2', { id: 'filings-title' }, 'The original filings'),
+      el('p', { class: 'lead' }, 'Exactly as they came, with mistakes left in, so you can check our work.'),
+      el('details', {}, el('summary', {}, `See all ${C.plural(rows.length, 'filing')}`), el('table', {}, head, body), more));
+  }
+
+  function openFiling(id) {
+    page.querySelector('.filings details').open = true;
+    const rows = [...page.querySelectorAll('tr[data-id]')].filter((r) => r.dataset.id === id);
+    rows.forEach((r) => {
+      r.hidden = false;
+      r.classList.remove('flash');
+      void r.offsetWidth; // restarts the highlight
+      r.classList.add('flash');
+    });
+    if (rows[0]) { rows[0].tabIndex = -1; rows[0].focus({ preventScroll: true }); rows[0].scrollIntoView({ block: 'center' }); }
+  }
+
+  // ---------- start ----------
+
+  document.getElementById('file').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > 5e6) {
+      loadOther(' ', file.name);
+      return showState('This file is too big', 'The page reads files up to 5 MB. Try a smaller one.');
+    }
+    loadOther(await file.text(), file.name);
+  });
+  document.querySelectorAll('[data-sample]').forEach((b) =>
+    b.addEventListener('click', () => loadOther(window.Samples[b.dataset.sample](), `a test file: ${b.textContent.toLowerCase()}`)));
+
+  // ?sample=empty, notFilings, wrong or long opens a test file directly.
+  const sample = new URLSearchParams(location.search).get('sample');
+  if (sample && Object.hasOwn(window.Samples, sample)) loadOther(window.Samples[sample](), 'a test file');
+  else loadHome();
+})();
