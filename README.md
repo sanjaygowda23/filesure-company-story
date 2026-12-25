@@ -2,7 +2,7 @@
 
 A page that turns the raw filings of one made-up company, Tarangini Packaging Private Limited, into a story a business owner can read in a minute. Built as a take-home project for FileSure.
 
-**Live page:** https://sanjaygowda23.github.io/filesure-company-story/
+**Live page:** https://filesure-company-story-psi.vercel.app/
 
 Plain HTML, CSS and JavaScript. No framework, no build step, no server: the file is read in the browser.
 
@@ -65,7 +65,7 @@ data/filings.json → clean.js → story.js → app.js → the page
 | `tests/clean.test.js` | 12 checks on the cleaning rules and the story text. |
 | `fonts/` | Geist, under the SIL Open Font License (`fonts/LICENSE.txt`). |
 
-`index.html` loads the stylesheet and scripts with `?v=5`. Raise the number with every release: GitHub Pages lets browsers keep each file for 10 minutes, and without it a browser can mix an old stylesheet with a new page.
+`index.html` loads the stylesheet and scripts with `?v=5`. Raise the number with every release: Some hosts, GitHub Pages among them, let browsers keep each file for minutes, and without it a browser can mix an old stylesheet with a new page.
 
 ## Run it
 

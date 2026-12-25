@@ -2,9 +2,9 @@
 
 Take-home project for FileSure.
 **Deadline:** Sunday, 27 December 2026, 11:59 pm India time.
-**Status on 25 December, evening:** the page is reviewed, redesigned and live on GitHub Pages. The AI chats, the video and sending are left. The live address is flagged by Google Safe Browsing (see section 8) and needs to move host.
+**Status on 25 December, evening:** the page is reviewed, redesigned and live on Vercel. The AI chats, the video and sending are left.
 
-**Live page:** https://sanjaygowda23.github.io/filesure-company-story/
+**Live page:** https://filesure-company-story-psi.vercel.app/ (Vercel, deployed from this repository)
 **Repository:** https://github.com/sanjaygowda23/filesure-company-story
 
 ## 1. Goal
@@ -121,7 +121,7 @@ filings.json → clean.js → story.js → app.js → page
 - [x] Turn on GitHub Pages
 - [x] Open the live link in a fresh browser with no sign-in
 - [ ] Open the live link on a real phone
-- [ ] Move the live page off `sanjaygowda23.github.io` (Netlify, Vercel or Cloudflare Pages), because of the Safe Browsing flag
+- [x] Move the live page off `sanjaygowda23.github.io` because of the Safe Browsing flag: now on Vercel, checked in a fresh browser at laptop and phone widths
 - [ ] Learn to explain `fixWrongUnit`, `checkLoans` and `buildYears`
 - [ ] Practise two or three small live changes
 
@@ -158,12 +158,12 @@ filings.json → clean.js → story.js → app.js → page
 | The live page breaks after a late change | Run `node --test`, then recheck the live link |
 | The code is hard to explain on a call | Practise explaining it out loud before recording |
 | No real example of an AI mistake for the video | Done: see "AI mistakes caught" in section 6 |
-| Google Safe Browsing flags `sanjaygowda23.github.io` as dangerous, so reviewers see a warning page | Move the live page to another free host before sending. Later, turn off Pages for `netflix-homepage`, the likely cause, and ask for a review in Search Console |
+| Google Safe Browsing flags `sanjaygowda23.github.io` as dangerous, so reviewers see a warning page | Done: the live page is on Vercel, which Google has nothing against. Send only the Vercel link. Later, turn off Pages for `netflix-homepage`, the likely cause, and ask for a review in Search Console |
 | A browser mixes old and new files after a release | Bump `?v=` in `index.html` on every release |
 
 ## 9. What to send
 
-- [ ] Live page (live on GitHub Pages, but on a flagged address: move it first)
+- [x] Live page: https://filesure-company-story-psi.vercel.app/
 - [x] Public GitHub repository
 - [ ] Full, unedited AI chats: share links and `.md` files
 - [ ] Video with screen, face and voice, 10 minutes or less
