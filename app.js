@@ -118,6 +118,7 @@
         value: times >= 2 ? `${times < 10 ? times.toFixed(1) : Math.round(times).toLocaleString('en-IN')}× larger` : `${change >= 0 ? '+' : '−'}${Math.abs(change)}%`,
         note: `${C.money(first.revenue)} to ${C.money(last.revenue)}`,
         tone: change < 0 ? 'loss' : null,
+        spark: true,
       });
     }
     const n = data.findings.length;
@@ -142,9 +143,29 @@
         el('dl', { class: 'facts' }, S.facts(data).map(([k, v]) => el('div', {}, el('dt', {}, k), el('dd', {}, v))))),
       el('div', { class: 'wrap' },
         el('ul', { class: 'figures' }, figures(data).map((f) => {
-          const body = [el('span', { class: 'fig-label' }, f.label), el('span', { class: 'fig-value' }, f.value), f.note ? el('span', { class: 'fig-note' }, f.note) : null];
+          const body = [el('span', { class: 'fig-label' }, f.label), el('span', { class: 'fig-value' }, f.value), f.note ? el('span', { class: 'fig-note' }, f.note) : null, f.spark ? spark(data.years) : null];
           return el('li', { class: f.tone || null }, f.href ? el('a', { class: 'fig', href: f.href, 'aria-label': `${f.value} problems in the filings. See how we handled ${n === 1 ? 'it' : 'them'}` }, body) : el('div', { class: 'fig' }, body));
-        }))));
+        })),
+        attention(data)));
+  }
+
+  // A tiny revenue chart: one bar per year, a gap where accounts are missing.
+  function spark(years) {
+    const max = Math.max(1, ...years.filter((y) => !y.missing).map((y) => y.revenue));
+    return el('span', { class: 'spark', 'aria-hidden': 'true' }, years.map((y) =>
+      el('i', { class: y.missing ? 'gap' : y.assumed ? 'assumed' : y.profit < 0 ? 'loss' : null, style: `--h:${y.missing ? 100 : Math.max(6, (y.revenue / max) * 100)}%` })));
+  }
+
+  // The most serious problems, on the first screen, so nobody misses them.
+  function attention(data) {
+    const top = data.findings.slice(0, 3);
+    if (!top.length) return null;
+    const first = (text) => (text.match(/^.*?\.(\s|$)/) || [text])[0].trim();
+    return el('div', { class: 'attention' },
+      el('h2', { class: 'attention-title' }, 'What to check first'),
+      el('ol', { class: 'attention-list' }, top.map((f, i) => el('li', { class: slug(f.status) },
+        el('a', { href: `#problem-${i + 1}` }, tag(f.status), el('span', { class: 'a-title' }, f.title), el('span', { class: 'a-did' }, first(f.did)))))),
+      data.findings.length > 3 ? el('a', { class: 'attention-more', href: '#problems' }, `See all ${data.findings.length} problems`) : null);
   }
 
   // ---------- section bar ----------
@@ -185,7 +206,7 @@
   let rise;
   function reveal() {
     watchSections();
-    const parts = [...document.querySelectorAll('.top .hero-main > *, .top .facts, .figures li, .section-head > *, .chart-area, .years > li, .problems > li, .filings details')];
+    const parts = [...document.querySelectorAll('.top .hero-main > *, .top .facts, .figures li, .attention, .section-head > *, .chart-area, .years > li, .problems > li, .filings details')];
     if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     if (rise) rise.disconnect();
     rise = new IntersectionObserver((entries) => {
@@ -224,16 +245,19 @@
     const LABEL = 18; // px kept free for the number next to a bar
     const zero = `calc(${LABEL}px + (100% - ${2 * LABEL}px) * ${maxPro / range})`;
 
+    const worst = (list) => ['Left open', 'Our reading', 'Fixed'].find((s) => list.some((f) => f.status === s));
     const cols = years.map((y, i) => {
       const parts = {};
+      const issues = data.findings.filter((f) => f.years.includes(y.fy));
       const yearLabel = el('span', { class: 'yr' }, el('span', { class: 'full' }, y.label), el('span', { class: 'short' }, y.label.slice(2)));
       const button = el('button', { type: 'button', class: 'col', style: `--zero:${zero}`, onclick: () => select(i), onkeydown: (e) => keys(e, i) },
         el('span', { class: 'plot rev' }, y.missing ? el('span', { class: 'none' }, 'No data')
           : [parts.rev = el('span', { class: 'bar' }), parts.revNum = el('span', { class: 'num' })]),
         el('span', { class: 'plot pro' }, y.missing ? null
           : [parts.pro = el('span', { class: 'bar' }), parts.proNum = el('span', { class: 'num' })]),
-        yearLabel);
-      return { y, button, ...parts };
+        yearLabel,
+        el('span', { class: `flag ${issues.length ? slug(worst(issues)) : 'clear'}`, 'aria-hidden': 'true' }));
+      return { y, button, issues, ...parts };
     });
 
     const reading = el('p', { class: 'reading', 'aria-live': 'polite' });
@@ -255,13 +279,14 @@
     }
 
     function update() {
-      cols.forEach(({ y, button, rev, revNum, pro, proNum }, i) => {
+      cols.forEach(({ y, button, issues, rev, revNum, pro, proNum }, i) => {
+        const flagged = issues.length ? `, ${C.plural(issues.length, 'problem')} in the filings` : '';
         button.setAttribute('aria-pressed', i === selected);
         button.tabIndex = i === selected ? 0 : -1;
-        if (y.missing) { button.setAttribute('aria-label', `${y.label}: no accounts`); return; }
+        if (y.missing) { button.setAttribute('aria-label', `${y.label}: no accounts${flagged}`); return; }
         const [r, p] = [value(y, 'revenue'), value(y, 'profit')];
         const assumed = mode === 'clean' && y.assumed;
-        button.setAttribute('aria-label', `${y.label}: revenue ${C.money(r)}, ${p < 0 ? 'loss' : 'profit'} ${C.money(Math.abs(p))}`);
+        button.setAttribute('aria-label', `${y.label}: revenue ${C.money(r)}, ${p < 0 ? 'loss' : 'profit'} ${C.money(Math.abs(p))}${flagged}`);
 
         const revHeight = `calc((100% - ${LABEL}px) * ${r / maxRev})`;
         rev.style.height = `max(2px, ${revHeight})`;
@@ -324,6 +349,7 @@
           el('div', { class: 'key small' },
             minPro < 0 ? el('span', {}, el('i', { class: 'loss' }), 'Loss') : null,
             anyAssumed ? assumedKey : null,
+            cols.some((c) => c.issues.length) ? el('span', {}, el('i', { class: 'flag-key' }), 'A problem in that year’s filings') : null,
             years.length > 14 ? el('span', {}, 'Scroll sideways for earlier years') : null)),
         detail)));
   }
