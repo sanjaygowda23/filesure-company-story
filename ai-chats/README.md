@@ -205,9 +205,9 @@ there are 9 problem so i scroll litlle if a pages has more than that what is the
 
 ## Claude app
 
-Full chat: [claude-app-chat.md](claude-app-chat.md) (to be added)
+Full chat: [claude-app-chat.md](claude-app-chat.md)
 
-Share link: PASTE-CLAUDE-SHARE-LINK-HERE
+Share link: https://claude.ai/share/9791064d-53a5-4cdc-b217-aab205440fe4
 
 You've sent 10 messages in this chat, counting this one. Your typed words are copied exactly; the long paste and attachments are described in brackets. Times are India time.
 
