@@ -209,22 +209,6 @@ Full chat: [claude-app-chat.md](claude-app-chat.md)
 
 Share link: https://claude.ai/share/9791064d-53a5-4cdc-b217-aab205440fe4
 
-You've sent 10 messages in this chat, counting this one. Your typed words are copied exactly; the long paste and attachments are described in brackets. Times are India time.
-
-# When Your prompt
-
-1 Fri 25 Dec, 12:00 am [Pasted the full FileSure take-home project page, with no message of your own]
-2 12:01 am "first explain what the project is"
-3 12:01 am [Attached filings.json, with no message]
-4 8:24 pm "give me the plan and everything"
-5 8:26 pm "i need a project plan in md"
-6 9:21 pm "give a demo json"
-7 9:23 pm "https://sanjaygowda23.github.io/filesure-company-story/#top" [with two screenshots: the flat chart and the problems section]
-8 9:24 pm "i also had conversation in this chat write give me the chats"
-9 9:27 pm "2. Audit the design of your FileSure Company Story website. 3. Understand the actual FileSure take-home assignment. 4. Check the official FileSure website's design, hierarchy and overall structure. 5. Visit the official website: https://www.filesure.in/ 6. Provide the fixes recommended for your website.
-this is the chat history from another ai"
-10 11:58 pm "list all the prompts i have added in this chat
-
 ## ChatGPT
 
 Full chat: [chatgpt-chat.md](chatgpt-chat.md)
