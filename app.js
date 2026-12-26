@@ -52,7 +52,10 @@
   }
 
   function loadOther(text, name) {
-    banner.replaceChildren(`Showing ${name}. `, el('button', { type: 'button', onclick: () => { loadHome().then(toTop); } }, 'Back to the original company'));
+    banner.replaceChildren(`Showing ${name}. `, el('button', { type: 'button', onclick: () => {
+      if (location.search) history.replaceState(null, '', location.pathname); // so a reload shows the original company too
+      loadHome().then(toTop);
+    } }, 'Back to the original company'));
     banner.hidden = false;
     show(text);
     toTop();

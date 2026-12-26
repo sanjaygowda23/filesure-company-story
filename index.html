@@ -8,16 +8,16 @@
   <meta name="theme-color" content="#ffffff">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 14V9h3v5zM6.5 14V6h3v8zM11 14V2h3v12z' fill='%23864D94'/%3E%3C/svg%3E">
   <link rel="preload" href="fonts/geist-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=6">
+  <link rel="stylesheet" href="styles.css?v=7">
   <script>document.documentElement.classList.add('js');</script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to the story</a>
-  <div id="banner" class="banner" hidden></div>
+  <div id="banner" class="banner" role="region" aria-label="Which file is showing" hidden></div>
 
   <header class="topbar">
     <div class="wrap topbar-in">
-      <a class="brand" href="#top">
+      <a class="brand" href="#top" aria-label="Company story: back to the top">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14V9h3v5zM6.5 14V6h3v8zM11 14V2h3v12z"/></svg>
         <span>Company story</span>
       </a>
@@ -66,9 +66,9 @@
 
   <noscript><p class="wrap">This page needs JavaScript to read the filings. Please turn it on and reload.</p></noscript>
   <!-- ?v= makes browsers fetch new files after each release -->
-  <script src="clean.js?v=6"></script>
-  <script src="story.js?v=6"></script>
-  <script src="samples.js?v=6"></script>
-  <script src="app.js?v=6"></script>
+  <script src="clean.js?v=7"></script>
+  <script src="story.js?v=7"></script>
+  <script src="samples.js?v=7"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

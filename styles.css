@@ -90,11 +90,11 @@ button { cursor: pointer; }
 .hero { display: grid; gap: 40px clamp(40px, 6vw, 96px); align-items: end; }
 .statement { margin-top: 24px; color: #fff; font-size: clamp(1.3125rem, 2.1vw, 1.75rem); line-height: 1.3; letter-spacing: -0.02em; font-weight: 500; max-width: 30ch; text-wrap: balance; }
 .summary { margin-top: 16px; color: #c9d0da; font-size: clamp(1.0625rem, 1.4vw, 1.1875rem); line-height: 1.6; max-width: 56ch; }
-.note { margin-top: 16px; font-size: .875rem; color: #8f9bab; }
+.note { margin-top: 16px; font-size: .875rem; color: #a7b2c0; }
 .facts { background: #22344a; border-radius: var(--radius); padding: 8px 24px; }
 .facts div { display: grid; grid-template-columns: 7.5rem 1fr; gap: 12px; padding: 14px 0; }
 .facts div + div { box-shadow: 0 -1px 0 #2f445e; }
-.facts dt { color: #8f9bab; font-size: .9375rem; }
+.facts dt { color: #a7b2c0; font-size: .9375rem; } /* 5.6:1 on the facts box */
 .facts dd { color: #fff; font-weight: 500; }
 @media (min-width: 960px) { .hero { grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); } }
 
@@ -115,10 +115,10 @@ button { cursor: pointer; }
 .fig-change.down::before { content: '▼ '; font-size: .75em; }
 .fig-source { margin-top: auto; padding-top: 10px; color: var(--muted); font-size: .8125rem; line-height: 1.4; }
 .figures li.loss .fig-value { color: var(--loss); }
-.figures li:has(> a) { background: var(--brand); }
+.figures li:has(> a) { background: var(--purple); } /* the darker FileSure purple: white text passes contrast */
 .figures li:has(> a) .fig-label, .figures li:has(> a) .fig-note { color: #f6eaf9; }
 .figures li:has(> a) .fig-value { color: #fff; }
-.figures li:has(> a) > a:hover { background: #b46fc4; }
+.figures li:has(> a) > a:hover { background: var(--brand-deep); }
 .figures li:has(> a) .fig-note::after { content: ' →'; }
 /* the mini revenue chart inside the growth figure */
 .spark { margin-top: auto; padding-top: 12px; display: flex; align-items: flex-end; gap: 3px; height: 52px; }
@@ -361,8 +361,8 @@ tr.unused td:last-child { color: var(--open); }
 
 /* ---------- buttons ---------- */
 .button, .more { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 10px 20px; border-radius: 7px; border: 0; font-weight: 500; text-decoration: none; transition: background .2s, transform .15s; }
-.button { background: var(--brand); color: #fff; }
-.button:hover { background: var(--purple); color: #fff; }
+.button { background: var(--purple); color: #fff; }
+.button:hover { background: var(--brand-deep); color: #fff; }
 .button:active, .more:active { transform: scale(.98); }
 .more { margin-top: 16px; background: var(--tone); color: var(--ink); }
 .more:hover { background: var(--tone-2); }
